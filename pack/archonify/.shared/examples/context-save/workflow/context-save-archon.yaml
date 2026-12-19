@@ -1,0 +1,82 @@
+name: context-save-archon
+description: |
+  Save or list working-context checkpoints for the checkout the run acts on.
+  Made by archonify from the context-save skill. Save mode reads git state,
+  writes one append-only checkpoint file from a caller-written summary, and
+  gates on its format. List mode prints the saved checkpoints. No AI nodes:
+  the summary is caller-side, because only the calling session holds the
+  conversation. Run with --no-worktree so uncommitted files are visible.
+mutates_checkout: false
+inputs:
+  mode:
+    default: save
+    description: save or list
+  summary:
+    default: ""
+    description: Save mode. JSON text {title, summary, decisions[], remaining[], notes[]}; pass with --input-file.
+  title:
+    default: ""
+    description: Save mode. Optional title; wins over the summary's title.
+  state_root:
+    default: ""
+    description: Folder that holds projects/<slug>/checkpoints. Empty means ~/.gstack.
+  all:
+    default: "false"
+    description: List mode. "true" lists every branch.
+nodes:
+  - id: gather
+    script: gather_state
+    runtime: uv
+    with:
+      state_root: "$INPUTS.state_root"
+    output_format:
+      type: object
+      properties:
+        branch: {type: string}
+        repo_root: {type: string}
+        status_short: {type: string}
+        files_modified: {type: array, items: {type: string}}
+        diff_stat: {type: string}
+        staged_stat: {type: string}
+        log: {type: string}
+        checkpoint_dir: {type: string}
+      required: [branch, repo_root, status_short, files_modified, checkpoint_dir]
+
+  - id: bad-mode
+    cancel: "mode must be save or list"
+    when: "$INPUTS.mode != 'save' && $INPUTS.mode != 'list'"
+
+  - id: write
+    depends_on: [gather]
+    when: "$INPUTS.mode == 'save'"
+    script: write_checkpoint
+    runtime: uv
+    with:
+      state: "$gather.output"
+      summary: "$INPUTS.summary"
+      title: "$INPUTS.title"
+    output_format:
+      type: object
+      properties:
+        file: {type: string}
+        title: {type: string}
+        branch: {type: string}
+        modified_count: {type: integer}
+      required: [file, title, branch, modified_count]
+
+  - id: validate
+    depends_on: [gather, write]
+    script: validate_checkpoint
+    runtime: uv
+    with:
+      state: "$gather.output"
+      written: "$write.output"
+
+  - id: list
+    depends_on: [gather]
+    when: "$INPUTS.mode == 'list'"
+    script: list_checkpoints
+    runtime: uv
+    with:
+      state: "$gather.output"
+      all: "$INPUTS.all"

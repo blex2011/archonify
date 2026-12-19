@@ -1,0 +1,5 @@
+fixture:
+  expect: cancelled
+  inputs:
+    mode: restore
+gather: {branch: main, repo_root: /r, status_short: "", files_modified: [], checkpoint_dir: /c}

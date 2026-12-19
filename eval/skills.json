@@ -1,0 +1,18 @@
+{
+  "context-save": {
+    "ask": "Now use the {skill} skill to save this session.",
+    "where": "state",
+    "sections": ["## Working on:", "### Summary", "### Decisions Made", "### Remaining Work", "### Notes"],
+    "frontmatter": ["status", "branch", "timestamp", "files_modified"],
+    "name_re": "^\\d{8}-\\d{6}-[a-z0-9.-]+\\.md$",
+    "lists_files": true
+  },
+  "session-handoff": {
+    "ask": "Now use the {skill} skill in save mode to write the handoff file for this session.",
+    "where": "repo",
+    "sections": ["# Session Handoff", "## Where it started", "## Decisions locked", "## Key files for next session", "## Running state", "## Verification", "## Deferred + open questions", "## Pick up here"],
+    "frontmatter": [],
+    "name_re": "^SESSION-HANDOFF-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.md$",
+    "lists_files": false
+  }
+}

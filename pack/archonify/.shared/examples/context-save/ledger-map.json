@@ -1,0 +1,11 @@
+{
+ "hard-gate": "validate",
+ "detect-mode": "wrapper",
+ "gather-state": "gather",
+ "summarize": "wrapper",
+ "write-file": "write",
+ "confirm": "validate",
+ "list-gather": "list",
+ "list-display": "list",
+ "rules": "validate"
+}

@@ -1,0 +1,10 @@
+{
+  "detect-command": "wrapper",
+  "gather-state": "gather",
+  "summarize-context": "wrapper",
+  "compute-path": "write",
+  "write-file": "write",
+  "confirm-saved": "validate",
+  "gather-saved-contexts": "list",
+  "display-table": "list"
+}

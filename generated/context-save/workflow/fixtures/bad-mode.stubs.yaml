@@ -1,0 +1,6 @@
+# Red: the user typed "restore". The run cancels and points to context-restore.
+fixture:
+  expect: cancelled
+  inputs:
+    mode: restore
+gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c}

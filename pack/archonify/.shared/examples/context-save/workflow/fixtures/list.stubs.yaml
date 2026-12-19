@@ -1,0 +1,6 @@
+fixture:
+  expect: completed
+  inputs:
+    mode: list
+gather: {branch: main, repo_root: /r, status_short: "", files_modified: [], checkpoint_dir: /c}
+list: "No saved contexts yet."

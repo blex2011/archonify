@@ -1,0 +1,385 @@
+{
+  "skill": "context-save",
+  "purpose": "Save the state of a work session to a file that context-restore can load, or list saved sessions.",
+  "steps": [
+    {
+      "id": "preamble",
+      "title": "gstack shared preamble",
+      "source_lines": [
+        1,
+        783
+      ],
+      "kind": "dropped",
+      "inputs": [],
+      "outputs": [],
+      "why": "host-session setup shared by every gstack skill",
+      "failure_mode": "",
+      "next": [],
+      "when": "",
+      "loop": "",
+      "drop_reason": "telemetry, update checks, routing, question format, voice and sync rules belong to the host session, not to saving context; about 780 of 1028 lines"
+    },
+    {
+      "id": "hard-gate",
+      "title": "Capture state only, change no code",
+      "source_lines": [
+        784,
+        794
+      ],
+      "kind": "code",
+      "inputs": [
+        "checkout"
+      ],
+      "outputs": [
+        "unchanged_checkout"
+      ],
+      "why": "a save must never edit the work it records",
+      "failure_mode": "agent edits code while it saves",
+      "next": [
+        "detect-mode"
+      ],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "detect-mode",
+      "title": "Pick save or list from the user's words",
+      "source_lines": [
+        795,
+        809
+      ],
+      "kind": "caller",
+      "inputs": [
+        "user_request"
+      ],
+      "outputs": [
+        "mode",
+        "title"
+      ],
+      "why": "save and list are different flows",
+      "failure_mode": "wrong flow",
+      "next": [
+        "gather-state"
+      ],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "gather-state",
+      "title": "Read git branch, status, diffs and log",
+      "source_lines": [
+        810,
+        832
+      ],
+      "kind": "code",
+      "inputs": [
+        "checkout"
+      ],
+      "outputs": [
+        "branch",
+        "files_modified",
+        "checkpoint_dir"
+      ],
+      "why": "the file must name the branch and changed files exactly",
+      "failure_mode": "agent invents the file list; slug helper missing gives the wrong folder",
+      "next": [
+        "summarize",
+        "list-gather"
+      ],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "summarize",
+      "title": "Summarize goal, decisions, remaining work, notes",
+      "source_lines": [
+        833,
+        845
+      ],
+      "kind": "caller",
+      "inputs": [
+        "conversation",
+        "branch"
+      ],
+      "outputs": [
+        "summary"
+      ],
+      "why": "only the calling session holds the conversation",
+      "failure_mode": "decisions or blockers left out",
+      "next": [
+        "write-file"
+      ],
+      "when": "mode == save",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "duration",
+      "title": "Compute session duration",
+      "source_lines": [
+        846,
+        867
+      ],
+      "kind": "dropped",
+      "inputs": [],
+      "outputs": [],
+      "why": "optional field",
+      "failure_mode": "",
+      "next": [],
+      "when": "",
+      "loop": "",
+      "drop_reason": "needs the caller's process start; inside a run $PPID is Archon, and the original omits the field when unknown"
+    },
+    {
+      "id": "write-file",
+      "title": "Sanitize title, compute path, write append-only file",
+      "source_lines": [
+        868,
+        944
+      ],
+      "kind": "code",
+      "inputs": [
+        "summary",
+        "branch",
+        "files_modified",
+        "checkpoint_dir"
+      ],
+      "outputs": [
+        "checkpoint_file"
+      ],
+      "why": "the path and format must be exact for context-restore",
+      "failure_mode": "shell injection from the title; overwrite of an older save",
+      "next": [
+        "confirm"
+      ],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "confirm",
+      "title": "Check the file and print the confirmation block",
+      "source_lines": [
+        945,
+        956
+      ],
+      "kind": "code",
+      "inputs": [
+        "checkpoint_file",
+        "unchanged_checkout"
+      ],
+      "outputs": [
+        "confirmation"
+      ],
+      "why": "proves the save matches the format",
+      "failure_mode": "agent claims success with a bad file",
+      "next": [],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "list-gather",
+      "title": "Find saved files newest first",
+      "source_lines": [
+        957,
+        975
+      ],
+      "kind": "code",
+      "inputs": [
+        "checkpoint_dir"
+      ],
+      "outputs": [
+        "checkpoint_files"
+      ],
+      "why": "list mode reads the same folder",
+      "failure_mode": "",
+      "next": [
+        "list-display"
+      ],
+      "when": "mode == list",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "list-display",
+      "title": "Show the table for this branch or all branches",
+      "source_lines": [
+        976,
+        1016
+      ],
+      "kind": "code",
+      "inputs": [
+        "checkpoint_files",
+        "branch"
+      ],
+      "outputs": [
+        "table"
+      ],
+      "why": "the user picks a save to restore",
+      "failure_mode": "",
+      "next": [],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    },
+    {
+      "id": "rules",
+      "title": "Append-only, branch in frontmatter, no code changes",
+      "source_lines": [
+        1017,
+        1028
+      ],
+      "kind": "code",
+      "inputs": [
+        "checkpoint_file"
+      ],
+      "outputs": [
+        "rule_checks"
+      ],
+      "why": "standing rules of the skill",
+      "failure_mode": "rules skipped under load",
+      "next": [],
+      "when": "",
+      "loop": "",
+      "drop_reason": ""
+    }
+  ],
+  "site_values": [
+    {
+      "value": "~/.gstack",
+      "source_lines": [
+        37,
+        37
+      ],
+      "what": "gstack state folder, the documented home of gstack on every machine",
+      "generic": true,
+      "plan": "keep",
+      "proposal": "Kept; the new skill reads GSTACK_HOME first."
+    },
+    {
+      "value": "~/.claude/skills/gstack",
+      "source_lines": [
+        35,
+        35
+      ],
+      "what": "install folder of the gstack helper tools, used only by dropped preamble steps",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": "bin/gstack-question-",
+      "source_lines": [
+        340,
+        340
+      ],
+      "what": "question-log helpers of the preamble",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": "docs/askuserquestion-",
+      "source_lines": [
+        432,
+        432
+      ],
+      "what": "question format notes of the host session",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": ".gbrain-source",
+      "source_lines": [
+        474,
+        474
+      ],
+      "what": "brain sync marker of the preamble",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": "scripts/question-registry.ts",
+      "source_lines": [
+        709,
+        709
+      ],
+      "what": "question registry of the preamble",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": "checkpoints/",
+      "source_lines": [
+        899,
+        899
+      ],
+      "what": "folder of saved checkpoints inside the gstack project folder",
+      "generic": true,
+      "plan": "keep",
+      "proposal": "Kept; context-restore reads it."
+    },
+    {
+      "value": "contexts/",
+      "source_lines": [
+        899,
+        899
+      ],
+      "what": "old name of the checkpoints folder",
+      "generic": true,
+      "plan": "keep",
+      "proposal": "Kept for reading old saves."
+    },
+    {
+      "value": ".claude/skills/gstack",
+      "source_lines": [
+        35,
+        35
+      ],
+      "what": "vendored gstack folder check in the preamble",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": "$HOME/.gstack",
+      "source_lines": [
+        100,
+        100
+      ],
+      "what": "gstack state folder and its sync files, written with $HOME",
+      "generic": true,
+      "plan": "keep",
+      "proposal": "Kept where a kept step reads it; the sync files go with the dropped preamble."
+    },
+    {
+      "value": "$HOME/.gbrain",
+      "source_lines": [
+        479,
+        479
+      ],
+      "what": "brain sync config of the preamble",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble."
+    },
+    {
+      "value": "$HOME/.claude.json",
+      "source_lines": [
+        508,
+        508
+      ],
+      "what": "Claude Code settings file read by the preamble",
+      "generic": true,
+      "plan": "drop",
+      "proposal": "Dropped with the preamble; the new skill must work in any harness."
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "skill": "context-save",
+  "purpose": "Save working context (git state, decisions made, remaining work) to a saved-context file so a future session can resume via /context-restore, or list the saved contexts.",
+  "steps": [
+    {
+      "id": "frontmatter-and-triggers",
+      "title": "When to invoke this skill",
+      "source_lines": [1, 31],
+      "kind": "dropped",
+      "inputs": [], "outputs": [],
+      "why": "skill metadata and trigger phrases",
+      "failure_mode": "",
+      "next": [], "when": "", "loop": "",
+      "drop_reason": "host-session metadata: frontmatter, allowed-tools and trigger phrases belong to the wrapper skill, not the run"
+    },
+    {
+      "id": "gstack-preamble",
+      "title": "Preamble (run first) and shared gstack sections",
+      "source_lines": [32, 783],
+      "kind": "dropped",
+      "inputs": [], "outputs": [],
+      "why": "shared gstack preamble: plan mode, first-run guidance, skill routing, AskUserQuestion Format, Artifacts Sync, Voice, Context Recovery, Writing Style, Question Tuning, Telemetry, Plan Status Footer",
+      "failure_mode": "",
+      "next": [], "when": "", "loop": "",
+      "drop_reason": "host-session boilerplate: update checks, telemetry, question formats, voice and plan-mode rules that apply to the calling session, not to a workflow run"
+    },
+    {
+      "id": "role-and-hard-gate",
+      "title": "/context-save — Save Working Context (HARD GATE)",
+      "source_lines": [784, 794],
+      "kind": "dropped",
+      "inputs": [], "outputs": [],
+      "why": "role statement and the rule 'Do NOT implement code changes'",
+      "failure_mode": "",
+      "next": [], "when": "", "loop": "",
+      "drop_reason": "persona text; the hard gate is enforced by the run structure because no node edits code"
+    },
+    {
+      "id": "detect-command",
+      "title": "Detect command",
+      "source_lines": [795, 809],
+      "kind": "caller",
+      "inputs": ["user's /context-save input"],
+      "outputs": ["mode", "title_raw", "all_branches"],
+      "why": "the mode (Save or List), the optional title and --all come from what the user typed",
+      "failure_mode": "agent runs Save when the user asked for list, or treats 'resume'/'restore' as a title instead of telling the user to use /context-restore",
+      "next": ["gather-state", "gather-saved-contexts"],
+      "when": "", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "gather-state",
+      "title": "Save flow — Step 1: Gather state",
+      "source_lines": [810, 832],
+      "kind": "code",
+      "inputs": ["checkout"],
+      "outputs": ["branch", "status_short", "diff_stat", "staged_diff_stat", "recent_log", "slug"],
+      "why": "the saved file must record the real branch and modified files",
+      "failure_mode": "agent invents the branch or file list instead of reading git",
+      "next": ["summarize-context"],
+      "when": "mode == save", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "summarize-context",
+      "title": "Save flow — Step 2: Summarize context",
+      "source_lines": [833, 845],
+      "kind": "caller",
+      "inputs": ["branch", "status_short", "recent_log", "conversation history", "title_raw"],
+      "outputs": ["title", "summary", "decisions_made", "remaining_work", "notes"],
+      "why": "decisions, remaining work and notes exist only in the calling session's conversation history",
+      "failure_mode": "summary repeats the git log and loses the decisions and their reasons",
+      "next": ["compute-duration"],
+      "when": "", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "compute-duration",
+      "title": "Save flow — Step 3: Compute session duration",
+      "source_lines": [846, 867],
+      "kind": "dropped",
+      "inputs": ["_TEL_START", "PPID"], "outputs": ["session_duration_s"],
+      "why": "records how long the session ran",
+      "failure_mode": "",
+      "next": ["compute-path"], "when": "", "loop": "",
+      "drop_reason": "a field that cannot be computed inside a run: _TEL_START and PPID belong to the calling session, and the source says to omit the field when unknown"
+    },
+    {
+      "id": "compute-path",
+      "title": "Save flow — Step 4: Write saved-context file (compute path in bash)",
+      "source_lines": [868, 901],
+      "kind": "code",
+      "inputs": ["slug", "title"],
+      "outputs": ["checkpoint_dir", "timestamp", "file"],
+      "why": "sanitize the title with an allowlist and make a collision-safe, append-only filename so titles cannot inject shell metacharacters",
+      "failure_mode": "LLM builds the path itself, an unsafe title reaches the shell, or a same-second save overwrites an existing file",
+      "next": ["write-file"],
+      "when": "", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "write-file",
+      "title": "Save flow — Step 4: Write saved-context file (file format)",
+      "source_lines": [902, 939],
+      "kind": "code",
+      "inputs": ["file", "branch", "timestamp", "status_short", "title", "summary", "decisions_made", "remaining_work", "notes"],
+      "outputs": ["saved_file"],
+      "why": "fill the fixed frontmatter and the Working on / Summary / Decisions Made / Remaining Work / Notes template; files_modified comes from git status --short",
+      "failure_mode": "frontmatter lacks the branch, files_modified is guessed, or the file is written to a reconstructed path",
+      "next": ["confirm-saved"],
+      "when": "", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "confirm-saved",
+      "title": "Save flow — confirm CONTEXT SAVED",
+      "source_lines": [940, 956],
+      "kind": "code",
+      "inputs": ["title", "branch", "saved_file", "status_short"],
+      "outputs": ["context_saved_report"],
+      "why": "tell the user the title, branch, file, modified count and duration, and point to /context-restore",
+      "failure_mode": "report shows a path different from the file written",
+      "next": [], "when": "", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "gather-saved-contexts",
+      "title": "List flow — Step 1: Gather saved contexts",
+      "source_lines": [957, 975],
+      "kind": "code",
+      "inputs": ["checkout"],
+      "outputs": ["checkpoint_dir", "saved_files"],
+      "why": "find the saved files, newest first by filename timestamp",
+      "failure_mode": "sorts by mtime or lists the working directory when no files exist",
+      "next": ["display-table"],
+      "when": "mode == list", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "display-table",
+      "title": "List flow — Step 2: Display table",
+      "source_lines": [976, 1016],
+      "kind": "code",
+      "inputs": ["saved_files", "branch", "all_branches"],
+      "outputs": ["saved_contexts_table"],
+      "why": "read status, branch and timestamp from each frontmatter, filter to the current branch unless --all, and print the SAVED CONTEXTS table or the no-saved-contexts message",
+      "failure_mode": "shows other branches without --all, or omits the Branch column with --all",
+      "next": [], "when": "", "loop": "", "drop_reason": ""
+    },
+    {
+      "id": "important-rules",
+      "title": "Important Rules",
+      "source_lines": [1017, 1028],
+      "kind": "dropped",
+      "inputs": [], "outputs": [],
+      "why": "never modify code, always include the branch, append-only files, infer don't interrogate",
+      "failure_mode": "",
+      "next": [], "when": "", "loop": "",
+      "drop_reason": "restates rules already enforced by detect-command, compute-path and write-file; the Skill tool note is host-session boilerplate"
+    }
+  ]
+}

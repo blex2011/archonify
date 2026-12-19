@@ -1,0 +1,12 @@
+fixture:
+  expect: paused
+  inputs:
+    skill_path: /s
+load: {name: demo, new_name: demo-archon, skill_path: /s, skill_md_lines: 400, files: [SKILL.md], est_tokens: 6000, out_dir: /o/demo, min_steps: 3}
+ledger: {fit: true, reason: "5 steps"}
+ledger-check: {ok: true, fit: true, steps: 5, errors: [], uncovered: [], site_count: 0, site_summary: ""}
+ledger-final: {ok: true, fit: true, steps: 5, errors: [], uncovered: [], site_count: 0, site_summary: ""}
+site-gate: {go: true, instructions: ""}
+build: "built"
+verify: {ok: false, errors: ["missing REPORT.md"]}
+verify-final: {ok: false, errors: ["missing REPORT.md"]}

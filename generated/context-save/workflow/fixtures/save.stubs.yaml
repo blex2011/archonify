@@ -1,0 +1,8 @@
+fixture:
+  expect: completed
+  inputs:
+    mode: save
+    summary: '{"title":"auth refactor","summary":"s","decisions":["d"],"remaining":["r"],"notes":[]}'
+gather: {branch: main, repo_root: /r, slug: o-r, status_short: " M a.py", files_modified: [a.py], checkpoint_dir: /c}
+write: {file: /c/20260101-000000-auth-refactor.md, title: auth refactor, branch: main, timestamp: "2026-01-01T00:00:00+00:00", modified_count: 1}
+validate: "CONTEXT SAVED"

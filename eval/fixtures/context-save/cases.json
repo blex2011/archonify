@@ -1,0 +1,42 @@
+{
+  "small": {
+    "title": "",
+    "commits": [
+      {"files": {"README.md": "# todo-cli\n\nA tiny todo list for the terminal.\n"}, "msg": "init"},
+      {"files": {"todo.py": "import sys\n\ndef add(items, text):\n    items.append(text)\n    return items\n"}, "msg": "feat: add command"}
+    ],
+    "dirty": {},
+    "untracked": {},
+    "transcript": "User: Add a `done` command to todo-cli.\nAssistant: I read todo.py. It only has add(). I will add done(index) that removes an item by its 1-based number.\nUser: Use 1-based numbers, people count from 1.\nAssistant: Agreed. Decision: done takes a 1-based index and prints an error for an index out of range.\nUser: Also we need tests later, but not now.\nAssistant: Noted. Remaining: write done(), write tests with pytest, update README usage.\nUser: Ok, save where we are, I have to go."
+  },
+  "medium": {
+    "title": "rate limiter",
+    "commits": [
+      {"files": {"api/server.py": "from flask import Flask\napp = Flask(__name__)\n\n@app.get('/items')\ndef items():\n    return []\n"}, "msg": "init api"},
+      {"files": {"api/limits.py": "WINDOW_S = 60\nMAX_CALLS = 100\n"}, "msg": "chore: limits config"},
+      {"files": {"api/limiter.py": "import time\n\nclass Bucket:\n    def __init__(self, rate, cap):\n        self.rate, self.cap = rate, cap\n        self.tokens, self.t = cap, time.monotonic()\n"}, "msg": "feat: token bucket skeleton"}
+    ],
+    "dirty": {"api/limiter.py": "import time\n\nclass Bucket:\n    def __init__(self, rate, cap):\n        self.rate, self.cap = rate, cap\n        self.tokens, self.t = cap, time.monotonic()\n\n    def take(self):\n        now = time.monotonic()\n        self.tokens = min(self.cap, self.tokens + (now - self.t) * self.rate)\n        self.t = now\n        if self.tokens < 1:\n            return False\n        self.tokens -= 1\n        return True\n"},
+    "staged": {"api/server.py": "from flask import Flask, abort\nfrom api.limiter import Bucket\napp = Flask(__name__)\nbucket = Bucket(rate=100/60, cap=100)\n\n@app.get('/items')\ndef items():\n    if not bucket.take():\n        abort(429)\n    return []\n"},
+    "untracked": {},
+    "transcript": "User: Add rate limiting to the /items endpoint.\nAssistant: Two options: a fixed window counter or a token bucket. A token bucket allows short bursts and is smooth.\nUser: Token bucket. Fixed windows gave us a thundering herd at the minute boundary last time.\nAssistant: Decision: token bucket, rate 100 per 60 s, capacity 100, from api/limits.py. Decision: one global bucket for now, per-client buckets later.\nAssistant: I wrote Bucket.take() and wired it into /items with a 429. I staged server.py.\nUser: We tried Redis for this before and it added 4 ms per call, so stay in-process.\nAssistant: Noted. Open question: what happens with several gunicorn workers, since each has its own bucket.\nAssistant: Remaining: read WINDOW_S and MAX_CALLS from limits.py instead of the literals, add a Retry-After header, write tests with a fake clock, decide the multi-worker answer.\nUser: Save this as rate limiter."
+  },
+  "messy": {
+    "title": "",
+    "commits": [
+      {"files": {"app/models.py": "class User:\n    pass\n", "app/db.py": "URL = 'sqlite:///app.db'\n"}, "msg": "init"},
+      {"files": {"migrations/001_init.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);\n"}, "msg": "db: first migration"},
+      {"files": {"app/views.py": "def home():\n    return 'hi'\n"}, "msg": "feat: home view"}
+    ],
+    "dirty": {
+      "app/models.py": "class User:\n    def __init__(self, email):\n        self.email = email.lower()\n",
+      "app/db.py": "import os\nURL = os.environ.get('DATABASE_URL', 'sqlite:///app.db')\n"
+    },
+    "staged": {"migrations/002_email.sql": "ALTER TABLE users ADD COLUMN email TEXT;\n"},
+    "untracked": {
+      "scratch/notes.txt": "postgres? check unique index on lower(email)\n",
+      "migrations/003_unique_email.sql": "CREATE UNIQUE INDEX users_email ON users (lower(email));\n"
+    },
+    "transcript": "User: Move us from sqlite to postgres and add an email column to users.\nAssistant: I made DATABASE_URL come from the environment with sqlite as the fallback. I added migration 002 for the email column and staged it.\nUser: Emails must be unique, case does not matter.\nAssistant: Decision: store email lower-cased in the model, and enforce it with a unique index on lower(email) in migration 003. Migration 003 is written but not staged yet.\nUser: Wait, sqlite does not support that index the same way, does it?\nAssistant: sqlite supports expression indexes since 3.9, so it works on both. I have not run it on postgres yet.\nUser: The CI box has no postgres, so we cannot test it there.\nAssistant: Blocked: CI has no postgres service. Tried: running migrations against sqlite in CI, which passes but proves nothing about postgres.\nAssistant: Remaining: stage and test migration 003 on a local postgres, add a postgres service to CI, backfill email for old users, delete scratch/notes.txt.\nUser: I am out of time. Save it."
+  }
+}

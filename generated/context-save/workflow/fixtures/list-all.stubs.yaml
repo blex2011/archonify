@@ -1,0 +1,7 @@
+fixture:
+  expect: completed
+  inputs:
+    mode: list
+    all: "true"
+gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c}
+list: "SAVED CONTEXTS (all branches)"

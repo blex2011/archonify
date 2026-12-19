@@ -1,0 +1,6 @@
+fixture:
+  expect: completed
+  inputs:
+    mode: list
+gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c}
+list: "No saved contexts yet. Run /context-save to save your current working state."

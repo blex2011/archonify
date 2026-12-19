@@ -1,0 +1,195 @@
+name: archonify-skill
+description: |
+  Convert a large, step-based agent skill into a deterministic Archon workflow
+  plus a short wrapper skill named <skill><wrapper_suffix> (config). It writes a
+  step ledger, refuses skills that are one big pattern with no handoffs, builds
+  scripts, workflow, fixtures and wrapper, checks them in a fix loop, then
+  commits and installs the result. Inputs: skill_path (the skill folder).
+mutates_checkout: false
+inputs:
+  skill_path:
+    default: ""
+    description: Folder that holds the source SKILL.md.
+  out_root:
+    default: ""
+    description: Folder for results; the result goes to <out_root>/<skill name>. Empty means ./generated.
+  install:
+    default: "true"
+    description: '"true" installs the workflow and wrapper skill after a pass.'
+nodes:
+  - id: load
+    script: load_skill
+    runtime: uv
+    with:
+      skill_path: "$INPUTS.skill_path"
+      out_root: "$INPUTS.out_root"
+    output_format:
+      type: object
+      properties:
+        name: {type: string}
+        new_name: {type: string}
+        skill_path: {type: string}
+        skill_md_lines: {type: integer}
+        files: {type: array, items: {type: string}}
+        est_tokens: {type: integer}
+        out_dir: {type: string}
+        min_steps: {type: integer}
+      required: [name, new_name, skill_path, out_dir, min_steps]
+
+  - id: ledger-loop
+    depends_on: [load]
+    loop_group:
+      max_iterations: 3
+      on_exhausted: complete
+      nodes:
+        - id: ledger
+          command: ledger
+          model: large
+          output_format:
+            type: object
+            properties:
+              fit: {type: boolean}
+              reason: {type: string}
+            required: [fit, reason]
+        - id: ledger-check
+          depends_on: [ledger]
+          script: check_ledger
+          runtime: uv
+          with:
+            min_steps: "$load.output.min_steps"
+          output_format:
+            type: object
+            properties:
+              ok: {type: boolean}
+              fit: {type: boolean}
+              steps: {type: integer}
+              errors: {type: array, items: {type: string}}
+              uncovered: {type: array, items: {type: string}}
+              site_count: {type: integer}
+              site_summary: {type: string}
+            required: [ok, fit, steps, errors, uncovered, site_count, site_summary]
+      until_bash: 'ok=$ledger-check.output.ok; test "$ok" = "true"'
+
+  - id: ledger-final
+    depends_on: [ledger-loop]
+    script: check_ledger
+    runtime: uv
+    with:
+      min_steps: "$load.output.min_steps"
+    output_format:
+      type: object
+      properties:
+        ok: {type: boolean}
+        fit: {type: boolean}
+        steps: {type: integer}
+        errors: {type: array, items: {type: string}}
+        uncovered: {type: array, items: {type: string}}
+        site_count: {type: integer}
+        site_summary: {type: string}
+      required: [ok, fit, steps, errors, uncovered, site_count, site_summary]
+
+  - id: ledger-broken
+    depends_on: [ledger-final]
+    cancel: "The step ledger still fails its check after 3 rounds. Read ledger-check.json in the run artifacts."
+    when: "$ledger-final.output.ok == false"
+
+  - id: not-a-workflow
+    depends_on: [ledger-final]
+    cancel: "This skill does not fit: it has too few ordered steps with handoffs. Read ledger.json in the run artifacts."
+    when: "$ledger-final.output.ok == true && $ledger-final.output.fit == false"
+
+  - id: site-review
+    depends_on: [ledger-final]
+    when: "$ledger-final.output.ok == true && $ledger-final.output.fit == true && $ledger-final.output.site_count > 0"
+    wait:
+      attention: |
+        The source skill has values tied to one machine, person or organization. Each line gives the value, what it does and the proposal (keep, input, config or drop).
+        $ledger-final.output.site_summary
+        Approve to build with these proposals. Add a comment to change any of them. Reject to stop the run.
+      form: approval
+
+  - id: site-gate
+    depends_on: [ledger-final, site-review]
+    trigger_rule: none_failed_min_one_success
+    when: "$ledger-final.output.ok == true && $ledger-final.output.fit == true"
+    script: site_gate
+    runtime: uv
+    with:
+      decision: {from: "$site-review.output.decision", if_skipped: "none"}
+      text: {from: "$site-review.output.text", if_skipped: ""}
+    output_format:
+      type: object
+      properties:
+        go: {type: boolean}
+        instructions: {type: string}
+      required: [go, instructions]
+
+  - id: site-stop
+    depends_on: [site-gate]
+    when: "$site-gate.output.go == false"
+    cancel: "Stopped at the review of hard-coded values. Nothing was built."
+
+  - id: build-loop
+    depends_on: [site-gate]
+    when: "$site-gate.output.go == true"
+    loop_group:
+      max_iterations: 3
+      on_exhausted: complete
+      nodes:
+        - id: build
+          command: build
+          model: large
+          context: same
+        - id: verify
+          depends_on: [build]
+          script: verify_build
+          runtime: uv
+          deps: [pyyaml]
+          timeout: 900000
+          with:
+            loaded: "$load.output"
+          output_format:
+            type: object
+            properties:
+              ok: {type: boolean}
+              errors: {type: array, items: {type: string}}
+            required: [ok, errors]
+      until_bash: 'ok=$verify.output.ok; test "$ok" = "true"'
+
+  - id: verify-final
+    depends_on: [build-loop]
+    script: verify_build
+    runtime: uv
+    deps: [pyyaml]
+    timeout: 900000
+    with:
+      loaded: "$load.output"
+    output_format:
+      type: object
+      properties:
+        ok: {type: boolean}
+        errors: {type: array, items: {type: string}}
+      required: [ok, errors]
+
+  - id: ask
+    depends_on: [verify-final]
+    when: "$verify-final.output.ok == false"
+    wait:
+      attention: "archonify could not make a passing build in 3 rounds. The failed checks are in verify.json in the run artifacts. Approve to keep the files for a manual fix, or reject to stop."
+      form: approval
+
+  - id: finish
+    depends_on: [verify-final]
+    when: "$verify-final.output.ok == true"
+    script: finish
+    runtime: uv
+    with:
+      loaded: "$load.output"
+      install: "$INPUTS.install"
+    output_format:
+      type: object
+      properties:
+        committed: {type: boolean}
+        installed: {type: boolean}
+        out_dir: {type: string}
+      required: [committed, installed, out_dir]

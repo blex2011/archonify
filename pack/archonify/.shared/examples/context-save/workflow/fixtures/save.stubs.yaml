@@ -1,0 +1,8 @@
+fixture:
+  expect: completed
+  inputs:
+    mode: save
+    summary: '{"title":"t","summary":"s","decisions":[],"remaining":["r"],"notes":[]}'
+gather: {branch: main, repo_root: /r, status_short: "", files_modified: [], checkpoint_dir: /c}
+write: {file: /c/20260101-000000-t.md, title: t, branch: main, modified_count: 0}
+validate: "CONTEXT SAVED"

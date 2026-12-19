@@ -1,0 +1,14 @@
+fixture:
+  expect: completed
+  inputs:
+    skill_path: /s
+load: {name: demo, new_name: demo-archon, skill_path: /s, skill_md_lines: 400, files: [SKILL.md], est_tokens: 6000, out_dir: /o/demo, min_steps: 3}
+ledger: {fit: true, reason: "5 steps, 4 handoffs"}
+ledger-check: {ok: true, fit: true, steps: 5, errors: [], uncovered: [], site_count: 1, site_summary: "- clients/: folder the skill refuses to write into. Proposal: config."}
+ledger-final: {ok: true, fit: true, steps: 5, errors: [], uncovered: [], site_count: 1, site_summary: "- clients/: folder the skill refuses to write into. Proposal: config."}
+site-review: {decision: approve, text: "Make clients/ a config list with an empty default."}
+site-gate: {go: true, instructions: "Make clients/ a config list with an empty default."}
+build: "built"
+verify: {ok: true, errors: []}
+verify-final: {ok: true, errors: []}
+finish: {committed: true, installed: true, out_dir: /o/demo}

@@ -1,0 +1,8 @@
+fixture:
+  expect: cancelled
+  inputs:
+    skill_path: /s
+load: {name: demo, new_name: demo-archon, skill_path: /s, skill_md_lines: 400, files: [SKILL.md], est_tokens: 6000, out_dir: /o/demo, min_steps: 3}
+ledger: {fit: true, reason: "x"}
+ledger-check: {ok: false, fit: true, steps: 4, errors: ["a: missing why"], uncovered: ["line 9: ## Step 2"], site_count: 0, site_summary: ""}
+ledger-final: {ok: false, fit: true, steps: 4, errors: ["a: missing why"], uncovered: ["line 9: ## Step 2"], site_count: 0, site_summary: ""}

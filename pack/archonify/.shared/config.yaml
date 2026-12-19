@@ -1,0 +1,9 @@
+# archonify settings. Every number and name the converter uses lives here.
+wrapper_suffix: -archon        # new skill name = <original name><wrapper_suffix>
+min_steps: 3                   # fit check: fewest ordered steps with handoffs (loops and branches count)
+fix_loop_max: 3                # build -> check -> fix rounds before the run asks a person
+workflow_pack: archonified     # folder under ${ARCHON_HOME:-~/.archon}/workflows
+skill_home: ~/.agents/skills   # where the real wrapper skill folder goes (Codex, Pi, OpenCode, Gemini read it)
+skill_links:                   # folders that get a link to the wrapper skill (skill_home itself is skipped)
+  - ~/.agents/skills
+  - ~/.claude/skills
