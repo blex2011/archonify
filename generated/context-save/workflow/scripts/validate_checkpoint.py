@@ -1,11 +1,14 @@
-"""Gate: the checkpoint file matches the format context-restore reads.
+"""Final gate: the checkpoint file matches the format context-restore reads, and the rules held.
 
+Ledger rows: confirm, important-rules, and the check half of hard-gate.
 Inputs (env): INPUTS_STATE (gather_state JSON), INPUTS_WRITTEN (write_checkpoint JSON).
 Exit 0 and print the CONTEXT SAVED block, or exit 1 and name every failed check on stderr.
 """
+import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,12 +16,44 @@ SECTIONS = ["## Working on:", "### Summary", "### Decisions Made", "### Remainin
 BAR = "═" * 40
 
 
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.rstrip("\n")
+
+
+def fingerprint(top: str, skip_dir: str) -> str:
+    """Same hash as gather_state.fingerprint; keep the two in step."""
+    h = hashlib.sha256()
+    h.update(git("rev-parse", "HEAD").encode())
+    h.update(subprocess.run(["git", "diff", "HEAD", "--binary"], capture_output=True).stdout)
+    skip = Path(skip_dir).resolve()
+    for rel in sorted(git("ls-files", "--others", "--exclude-standard").splitlines()):
+        p = (Path(top) / rel).resolve()
+        if p == skip or skip in p.parents:
+            continue
+        try:
+            st = p.stat()
+            h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+        except OSError:
+            h.update(f"{rel}\0gone\n".encode())
+    return h.hexdigest()
+
+
 def check(path: Path, state: dict, written: dict) -> list:
     errors = []
-    if path.parent.resolve() != Path(state["checkpoint_dir"]).resolve():
+    cdir = Path(state["checkpoint_dir"])
+    if path.parent.resolve() != cdir.resolve():
         errors.append(f"file is not in {state['checkpoint_dir']}")
     if not re.match(r"^\d{8}-\d{6}-[a-z0-9.-]+\.md$", path.name):
         errors.append(f"file name {path.name} does not match YYYYMMDD-HHMMSS-<title-slug>.md")
+    # Important rules: append-only, never modify code.
+    before = written["existing_before"]
+    if path.name in before:
+        errors.append(f"file {path.name} existed before the save: an older save was overwritten")
+    gone = [n for n in before if not (cdir / n).is_file()]
+    if gone:
+        errors.append(f"older saves were deleted: {gone}")
+    if fingerprint(state["repo_root"], state["checkpoint_dir"]) != state["checkout_fingerprint"]:
+        errors.append("the checkout changed during the run: a step modified code")
     if not path.is_file():
         return errors + [f"file {path} does not exist"]
     text = path.read_text()
@@ -54,10 +89,13 @@ def main() -> int:
     try:
         state = json.loads(os.environ["INPUTS_STATE"])
         written = json.loads(os.environ["INPUTS_WRITTEN"])
-    except (KeyError, ValueError) as e:
+        path = Path(written["file"])
+        missing = [k for k, d in (("checkout_fingerprint", state), ("existing_before", written)) if k not in d]
+        if missing:
+            raise KeyError(f"gate inputs lack {', '.join(missing)}: the rule checks cannot run")
+    except (KeyError, ValueError, TypeError) as e:
         print(f"bad input: {e}", file=sys.stderr)
         return 1
-    path = Path(written["file"])
     errors = check(path, state, written)
     if errors:
         print("CHECKPOINT INVALID:\n" + "\n".join(f"- {e}" for e in errors), file=sys.stderr)

@@ -1,6 +1,7 @@
 """List saved checkpoints, newest first by file name, for the current branch or all branches.
 
 Inputs (env): INPUTS_STATE (gather_state JSON), INPUTS_ALL ("true" for every branch).
+Ledger rows: list-gather, list-display.
 Prints the SAVED CONTEXTS table, or the no-saved-contexts message.
 """
 import json

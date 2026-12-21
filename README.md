@@ -32,7 +32,7 @@ build workflow + scripts + fixtures + wrapper ──► verify ──(fail, max 
 
 ## Install
 
-Needs Archon (`archon doctor` passes), Python 3.11+, `uv` and git.
+Needs Archon 0.20 or later (`archon doctor` passes), Python 3.11+, `uv` and git.
 
 ```bash
 git clone https://github.com/blex2011/archonify && cd archonify
@@ -48,7 +48,8 @@ To change the install folders on one machine, create `pack/archonify/.shared/con
 Ask your agent: "archonify the context-save skill". Or run the workflow directly:
 
 ```bash
-archon workflow run archonify-skill --cwd "$PWD" --no-worktree \
+project="$(archon project add --path "$(git rev-parse --show-toplevel)" --json | sed -n 's/.*"id": "\([0-9a-f]*\)".*/\1/p' | head -1)"
+archon workflow run --workflow archonify-skill --project "$project" --no-worktree \
   --input skill_path=~/.claude/skills/context-save --input out_root=$PWD/generated
 ```
 

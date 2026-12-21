@@ -14,14 +14,20 @@ def fmt(x: float) -> str:
 
 def main() -> int:
     # archon-v1 is the first converter output, kept to show its bug; other set-aside folders stay out
-    rows = [r for f in sys.argv[1:] for r in json.load(open(f)) if r["arm"] in ("original", "archon", "archon-v1")]
-    groups = defaultdict(list)
-    for r in rows:
-        groups[(r["skill"].removesuffix("-archon"), r["harness"], r["arm"])].append(r)
+    # a later file replaces the same row (skill, harness, arm) of an earlier file
+    groups = {}
+    for f in sys.argv[1:]:
+        new = defaultdict(list)
+        for r in json.load(open(f)):
+            if r["arm"] in ("original", "archon", "archon-v1"):
+                new[(r["skill"].removesuffix("-archon"), r["harness"], r["arm"])].append(r)
+        groups.update(new)
+    rows = [r for v in groups.values() for r in v]
     print("# Results\n")
     print("Each row is one source skill on one harness. `original` runs the source skill. `archon` runs the")
     print("`-archon` wrapper skill made by archonify. Every run gets the same fixed transcript and test repo")
-    print("(3 cases: small, medium, messy; 5 runs each). Tokens count the agent session plus the Archon run.")
+    print("(3 cases: small, medium, messy; 5 runs each). Tokens count the agent session plus the Archon run,")
+    print("with cached tokens counted once.")
     print("Checks are deterministic (one output file, right place, right format, no code change). The judge is")
     print("GLM 5.4 through Ollama; it sees the transcript, the repo and the saved file, never the arm.\n")
     print("| Skill | Harness | Arm | Runs | Checks pass | Median tokens | Median output tokens | Median seconds | Completeness | Accuracy | Usefulness | Judged |")

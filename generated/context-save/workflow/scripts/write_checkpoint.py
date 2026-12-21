@@ -1,5 +1,8 @@
 """Compute the checkpoint path and write one append-only checkpoint file.
 
+Ledger rows: compute-path, write-file. One script, so the free-name check and the
+exclusive create happen in one process and a same-second save never overwrites.
+
 Inputs (env): INPUTS_STATE (gather_state JSON), INPUTS_SUMMARY (caller summary JSON text),
 INPUTS_TITLE (optional title the user typed). Output: one JSON object on stdout.
 """
@@ -33,7 +36,7 @@ def parse_summary(text: str) -> dict:
 
 def title_slug(raw: str) -> str:
     """Same allowlist as the source: lowercase, blanks to '-', keep a-z 0-9 - ., cap 60."""
-    s = re.sub(r"[ \t]+", "-", raw.lower())
+    s = re.sub(r"-+", "-", re.sub(r"[ \t]", "-", raw.lower()))  # tr -s ' \t' '-' squeezes every '-' run
     return re.sub(r"[^a-z0-9.-]", "", s)[:60] or "untitled"
 
 
@@ -77,6 +80,7 @@ def main() -> int:
     stamp = now.isoformat(timespec="seconds")
     cdir = Path(state["checkpoint_dir"])
     cdir.mkdir(parents=True, exist_ok=True)
+    existing_before = sorted(f.name for f in cdir.iterdir() if f.is_file())
     base = f"{now:%Y%m%d-%H%M%S}-{title_slug(title)}"
     path = cdir / f"{base}.md"
     for _ in range(10):
@@ -91,7 +95,8 @@ def main() -> int:
         print(f"could not find a free file name for {base}", file=sys.stderr)
         return 1
     print(json.dumps({"file": str(path), "title": title, "branch": state["branch"], "timestamp": stamp,
-                      "modified_count": len(state["files_modified"])}))
+                      "modified_count": len(state["files_modified"]),
+                      "existing_before": existing_before}))
     return 0
 
 

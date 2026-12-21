@@ -86,6 +86,31 @@ def archon_tokens(repo: Path, since: float) -> dict:
     return total
 
 
+def forget_archon_project(repo: Path) -> None:
+    """Remove the Archon project the wrapper registered for this temp repo, and its workspace folder."""
+    for _ in range(3):  # list, remove, then list again until the project is gone
+        try:
+            listed = subprocess.run(["archon", "project", "list", "--json"], capture_output=True, text=True, timeout=60)
+            data = json.loads(listed.stdout)
+            projects = data.get("projects", data) if isinstance(data, dict) else data
+            mine = [p for p in projects if Path(p["path"]).resolve() == repo.resolve()]
+            for proj in mine:
+                subprocess.run(["archon", "project", "remove", "--project", proj["id"], "--json"],
+                               capture_output=True, timeout=60)
+            if not mine:
+                break
+        except (subprocess.TimeoutExpired, json.JSONDecodeError):
+            pass
+        except OSError:  # no archon on this machine, so no project either
+            break
+    else:
+        print(f"cleanup: Archon project for {repo} may still be registered", file=sys.stderr)
+    ws = ARCHON_HOME / "workspaces" / "_local" / repo.name
+    if ws.is_dir():
+        subprocess.run(["chmod", "-R", "u+w", str(ws)], capture_output=True)  # frozen workflow sources are read-only
+        shutil.rmtree(ws, ignore_errors=True)
+
+
 def skill_source(skill: str) -> Path:
     """The real folder of a skill. ARCHONIFY_SKILL_DIRS (os.pathsep list) adds folders to search first."""
     extra = [Path(d).expanduser() for d in os.environ.get("ARCHONIFY_SKILL_DIRS", "").split(os.pathsep) if d]
@@ -135,7 +160,8 @@ def main() -> int:
     home = Path(str(repo) + "-home")
     try:
         return run(a, case, out, repo, state, home)
-    finally:  # temp repos, state and the isolated home go away on pass, fail and crash
+    finally:  # temp repos, state, the isolated home and the Archon project go away on pass, fail and crash
+        forget_archon_project(repo)
         shutil.rmtree(home, ignore_errors=True)  # removes the links, never their targets
         shutil.rmtree(repo, ignore_errors=True)
         shutil.rmtree(state, ignore_errors=True)

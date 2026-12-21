@@ -1,7 +1,8 @@
+# List with --all: every branch.
 fixture:
   expect: completed
   inputs:
     mode: list
     all: "true"
-gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c}
+gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c, checkout_fingerprint: f0}
 list: "SAVED CONTEXTS (all branches)"

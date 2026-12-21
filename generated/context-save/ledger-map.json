@@ -1,10 +1,13 @@
 {
+  "hard-gate": "gather",
   "detect-command": "wrapper",
+  "resolve-checkpoint-dir": "gather",
   "gather-state": "gather",
-  "summarize-context": "wrapper",
+  "summarize": "wrapper",
   "compute-path": "write",
   "write-file": "write",
-  "confirm-saved": "validate",
-  "gather-saved-contexts": "list",
-  "display-table": "list"
+  "confirm": "validate",
+  "list-gather": "list",
+  "list-display": "list",
+  "important-rules": "validate"
 }

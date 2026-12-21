@@ -1,9 +1,10 @@
+# Save with a title the user typed; it wins over the summary's title.
 fixture:
   expect: completed
   inputs:
     mode: save
     title: wintermute progress
     summary: '{"title":"t","summary":"s","decisions":[],"remaining":[],"notes":[]}'
-gather: {branch: feat/x, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c}
-write: {file: /c/20260101-000000-wintermute-progress.md, title: wintermute progress, branch: feat/x, timestamp: "2026-01-01T00:00:00+00:00", modified_count: 0}
+gather: {branch: feat/x, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c, checkout_fingerprint: f0}
+write: {file: /c/20260101-000000-wintermute-progress.md, title: wintermute progress, branch: feat/x, timestamp: "2026-01-01T00:00:00+00:00", modified_count: 0, existing_before: [20251231-000000-old.md]}
 validate: "CONTEXT SAVED"

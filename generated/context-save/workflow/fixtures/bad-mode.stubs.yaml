@@ -3,4 +3,4 @@ fixture:
   expect: cancelled
   inputs:
     mode: restore
-gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c}
+gather: {branch: main, repo_root: /r, slug: o-r, status_short: "", files_modified: [], checkpoint_dir: /c, checkout_fingerprint: f0}

@@ -20,7 +20,7 @@
 
 ## Token rubric
 
-1. Load cost: the source is 1028 lines; the wrapper is 50 lines.
+1. Load cost: the source is 1028 lines; the wrapper is 54 lines.
 2. Model work that code can do: 0 steps left (git, path, format, list are scripts).
 3. Context per AI node: no AI nodes.
 4. Model tier: not used.

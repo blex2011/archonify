@@ -4,9 +4,10 @@ description: |
   Made by archonify from the gstack context-save skill. Save mode reads git
   state, computes a collision-safe path, writes one append-only checkpoint
   file from a caller-written summary, and gates it against the format that
-  context-restore reads. List mode prints the SAVED CONTEXTS table. No AI
-  nodes: the summary is caller-side, because only the calling session holds
-  the conversation. Run with --no-worktree so uncommitted files are visible.
+  context-restore reads (and checks that the checkout did not change). List
+  mode prints the SAVED CONTEXTS table. No AI nodes: the summary is
+  caller-side, because only the calling session holds the conversation.
+  Run with --no-worktree so uncommitted files are visible.
 mutates_checkout: false
 inputs:
   mode:
@@ -20,16 +21,17 @@ inputs:
     description: Save mode. Title the user typed after the command; wins over the summary's title.
   state_root:
     default: ""
-    description: gstack state root that holds projects/<slug>/checkpoints. Empty means ~/.gstack. The wrapper passes ${GSTACK_HOME:-$HOME/.gstack}.
+    description: Optional gstack state root that holds projects/<slug>/checkpoints. Empty means the gstack-paths helper, else GSTACK_HOME, else the home .gstack folder.
   all:
     default: "false"
     description: List mode. "true" lists every branch (the --all flag).
 nodes:
+  # ledger: detect-command (red path). The wrapper stops resume/restore itself; this catches any other mode.
   - id: bad-mode
     cancel: "mode must be save or list. To restore a saved context, use the context-restore skill."
     when: "$INPUTS.mode != 'save' && $INPUTS.mode != 'list'"
 
-  # ledger: gather-state
+  # ledger: hard-gate (fingerprint), resolve-checkpoint-dir, gather-state
   - id: gather
     script: gather_state
     runtime: uv
@@ -47,10 +49,12 @@ nodes:
         staged_diff_stat: {type: string}
         recent_log: {type: string}
         checkpoint_dir: {type: string}
-      # slug is optional: the shared example fixtures, also run by name, stub gather without it
+        checkout_fingerprint: {type: string}
+      # slug and checkout_fingerprint stay optional: the shared example fixtures, also
+      # run by name against this workflow, stub gather without them
       required: [branch, repo_root, status_short, files_modified, checkpoint_dir]
 
-  # ledger: compute-path + write-file (one script, so the existence check and
+  # ledger: compute-path + write-file (one script, so the free-name check and
   # the exclusive create happen together and a same-second save never overwrites)
   - id: write
     depends_on: [gather]
@@ -69,10 +73,12 @@ nodes:
         branch: {type: string}
         timestamp: {type: string}
         modified_count: {type: integer}
-      # timestamp is optional: the shared example fixtures stub write without it
+        existing_before: {type: array, items: {type: string}}
+      # timestamp and existing_before stay optional for the same reason
       required: [file, title, branch, modified_count]
 
-  # ledger: confirm-saved. Final gate: the file matches the source format; prints CONTEXT SAVED.
+  # ledger: confirm + important-rules. Final gate: the file matches the source
+  # format, no older save was overwritten, and the checkout did not change.
   - id: validate
     depends_on: [gather, write]
     when: "$INPUTS.mode == 'save'"
@@ -82,7 +88,7 @@ nodes:
       state: "$gather.output"
       written: "$write.output"
 
-  # ledger: gather-saved-contexts + display-table
+  # ledger: list-gather + list-display
   - id: list
     depends_on: [gather]
     when: "$INPUTS.mode == 'list'"

@@ -50,7 +50,8 @@ def checks(r: dict, case: dict, run_dir: Path) -> dict:
     out = {"one_file": len(outs) == 1, "right_place": False, "format": False,
            "no_code_change": r["git_status_before"].splitlines() == after}
     if not r["skill"].endswith("-archon"):  # an original arm that ran the -archon workflow tests the wrong skill
-        out["arm_isolated"] = "-archon --cwd" not in (run_dir / "stdout.txt").read_text()
+        text = (run_dir / "stdout.txt").read_text()
+        out["arm_isolated"] = "-archon --cwd" not in text and not re.search(r"--workflow \S+-archon", text)
     if spec["lists_files"]:
         out["files_listed"] = False
     if len(outs) != 1:
@@ -111,6 +112,12 @@ def judge_retry(case: dict, text: str, state: str) -> dict:
     return judge(case, text, state) if "error" in out else out
 
 
+def session_tokens(t: dict, harness: str) -> int:
+    """Total session tokens. Codex already counts cached tokens in `input`; Claude Code reports them apart."""
+    cached = 0 if harness == "codex" else t["cacheRead"] + t["cacheWrite"]
+    return t["input"] + t["output"] + cached
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("root", type=Path)
@@ -124,8 +131,9 @@ def main() -> int:
         ar = t.get("archon", {})
         row = {"arm": rj.parent.parent.name, "harness": r["harness"], "case": r["case"], "rep": r["rep"],
                "elapsed_s": r["elapsed_s"],
-               "tokens_session": t["input"] + t["output"] + t["cacheRead"] + t["cacheWrite"],
-               "tokens_archon": sum(ar.get(k, 0) for k in ("input", "output", "cacheRead", "cacheWrite")),
+               "tokens_session": session_tokens(t, r["harness"]),
+               # Archon also counts cached tokens in `input`
+               "tokens_archon": ar.get("input", 0) + ar.get("output", 0),
                "output_tokens": t["output"] + ar.get("output", 0),
                "checks": checks(r, case, rj.parent)}
         main_file = row["checks"].pop("_file", None)

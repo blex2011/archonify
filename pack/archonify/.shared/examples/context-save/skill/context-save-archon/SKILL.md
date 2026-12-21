@@ -9,7 +9,7 @@ This skill saves the state of the current work session, or lists saved sessions.
 
 ## Save
 
-1. Write a JSON file to a new temp path (for example from `mktemp`). Fill it from this conversation. Use this shape:
+1. Fill this JSON from the conversation:
 
    ```json
    {"title": "3 to 6 words",
@@ -19,23 +19,31 @@ This skill saves the state of the current work session, or lists saved sessions.
     "notes": ["gotchas, blocked items, open questions, things tried that failed"]}
    ```
 
-   Put every decision, next step and blocker from the conversation into the file. Use an empty list only when the conversation has none. If the user gave a title, use it.
+   Put every decision, next step and blocker from the conversation into it. Use an empty list only when the conversation has none. If the user gave a title, use it.
 
-2. Run this command from the repository root. Replace `<json>` with the temp path:
+2. Run this as ONE shell command, with the JSON in place of `<json>`. Keep the heredoc at the top level, not inside `$(...)`. The second line registers the repository with Archon once and prints the same id on every later run:
 
-   ```bash
-   archon workflow run context-save-archon --cwd "$(git rev-parse --show-toplevel)" --no-worktree \
-     --input mode=save --input-file summary=<json> --input state_root="${GSTACK_STATE_ROOT:-$HOME/.gstack}"
-   ```
+```bash
+f="$(mktemp)"; cat > "$f" <<'JSON'
+<json>
+JSON
+project="$(archon project add --path "$(git rev-parse --show-toplevel)" --json | sed -n 's/.*"id": "\([0-9a-f]*\)".*/\1/p' | head -1)"
+archon workflow run --workflow context-save-archon --project "$project" --no-worktree \
+  --input mode=save --input-file summary="$f" --input state_root="${GSTACK_STATE_ROOT:-$HOME/.gstack}"
+rc=$?; rm -f "$f"; exit $rc
+```
 
-3. Show the user the `CONTEXT SAVED` block from the output. Delete the temp file.
+The run takes 10 to 30 seconds. Wait for this one command to finish (allow 120 seconds). Do not check processes, poll or read `archon --help`.
+
+3. Show the user the `CONTEXT SAVED` block from the output.
 
 If the run fails, show the user the error line from the output. Do not write the checkpoint file yourself.
 
 ## List
 
 ```bash
-archon workflow run context-save-archon --cwd "$(git rev-parse --show-toplevel)" --no-worktree \
+project="$(archon project add --path "$(git rev-parse --show-toplevel)" --json | sed -n 's/.*"id": "\([0-9a-f]*\)".*/\1/p' | head -1)"
+archon workflow run --workflow context-save-archon --project "$project" --no-worktree \
   --input mode=list --input state_root="${GSTACK_STATE_ROOT:-$HOME/.gstack}"
 ```
 

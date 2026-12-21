@@ -83,6 +83,15 @@ def static_checks(out: Path, new_name: str, ledger: dict) -> list:
     if new_name not in skill.split("---", 2)[-1]:
         errors.append("wrapper skill body never names its workflow")
     errors += [f"wrapper skill uses Claude-only {t}" for t in CLAUDE_ONLY if t in skill]
+    if f"--workflow {new_name}" not in skill or "--project" not in skill:
+        errors.append(f"wrapper skill must run `archon workflow run --workflow {new_name} --project <id>` (Archon 0.20)")
+    if re.search(r"workflow run (?!--)\S|--cwd\b", skill):
+        errors.append("wrapper skill uses the removed run form (`workflow run <name>` or `--cwd`)")
+    if "--input-file" in skill and not ("<<'" in skill and "rm -f" in skill and "poll" in skill):
+        errors.append("wrapper skill must write the input file, run the workflow and delete the file in one command (top-level heredoc, rm -f), and tell the caller not to poll")
+    for word in re.findall(r"<<'(\w+)'", skill):
+        if not re.search(rf"^{word}$", skill, re.M):
+            errors.append(f"wrapper skill heredoc end word {word} must be at column 0, or the shell never ends the heredoc")
 
     mapping = json.loads((out / "ledger-map.json").read_text())
     for step in ledger["steps"]:
